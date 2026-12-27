@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ef">
+  <link rel="icon" href="data:,">
+  <title>家居空间 · 交互户型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #20231f;
+      --muted: #85877f;
+      --line: #e8e6e0;
+      --paper: #fbfaf7;
+      --accent: #b27852;
+      --green: #536d5b;
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; color: var(--ink); background: #f5f3ef; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    .topbar {
+      height: 68px; padding: 0 30px; display: flex; align-items: center; gap: 34px;
+      background: rgba(251,250,247,.96); border-bottom: 1px solid var(--line); z-index: 3;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 218px; }
+    .brand-mark { width: 31px; height: 31px; display: grid; place-items: center; color: #fff; background: var(--green); border-radius: 50%; font-family: Georgia,serif; font-size: 15px; }
+    .brand-name { font: 600 14px Georgia,serif; letter-spacing: .13em; }
+    .brand-sub { margin-top: 3px; color: #9a998f; font-size: 9px; letter-spacing: .2em; }
+    .top-title { flex: 1; }
+    .top-title strong { display: block; font-size: 14px; font-weight: 600; }
+    .top-title span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+    .button {
+      min-height: 36px; border: 1px solid #dedbd4; border-radius: 7px; background: #fff;
+      padding: 0 13px; font-size: 12px; cursor: pointer; transition: .18s ease;
+    }
+    .button:hover { border-color: #b8a18e; background: #faf7f1; }
+    .button.primary { color: #fff; border-color: var(--green); background: var(--green); }
+    .button.primary:hover { background: #405847; }
+    .button.quiet { border-color: transparent; background: transparent; }
+    .button.danger { color: #9b5146; }
+    .workspace { display: grid; grid-template-columns: minmax(0,1fr) 316px; flex: 1; min-height: calc(100vh - 68px); }
+    .stage { position: relative; overflow: hidden; min-height: 680px; background: #e9e7e1; }
+    #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+    .scene-grid {
+      position: absolute; inset: 0; pointer-events: none; opacity: .14;
+      background-image: linear-gradient(rgba(255,255,255,.55) 1px, transparent 1px), linear-gradient(90deg,rgba(255,255,255,.55) 1px,transparent 1px);
+      background-size: 48px 48px;
+    }
+    .stage-heading { position: absolute; top: 24px; left: 26px; pointer-events: none; }
+    .eyebrow { color: #77776d; font-size: 10px; font-weight: 600; letter-spacing: .19em; }
+    .stage-heading h1 { margin: 7px 0 4px; font: 500 21px Georgia,"Songti SC",serif; letter-spacing: .04em; }
+    .stage-heading p { margin: 0; color: #77776d; font-size: 11px; }
+    .scene-tools { position: absolute; top: 24px; right: 24px; display: flex; gap: 7px; }
+    .icon-button {
+      width: 37px; height: 37px; display: grid; place-items: center; border: 1px solid #dedbd4;
+      border-radius: 8px; background: rgba(251,250,247,.92); cursor: pointer; font-size: 15px;
+    }
+    .icon-button[aria-pressed="true"] { border-color: var(--green); color: #fff; background: var(--green); }
+    .scene-legend {
+      position: absolute; left: 25px; bottom: 23px; display: flex; gap: 16px; padding: 10px 12px;
+      border: 1px solid rgba(222,219,212,.8); border-radius: 8px; color: #6b6c65;
+      background: rgba(251,250,247,.86); font-size: 10px; backdrop-filter: blur(8px);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .swatch { width: 8px; height: 8px; border-radius: 2px; background: #dbd3c3; }
+    .swatch.wall { background: #f5f2ea; border: 1px solid #c9c4b8; }
+    .swatch.cabinet { background: #bb8b66; }
+    .instructions { position: absolute; right: 24px; bottom: 24px; color: #797a72; text-align: right; font-size: 10px; line-height: 1.8; }
+    .loading {
+      position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
+      background: #e9e7e1; z-index: 1;
+    }
+    .loading-card { max-width: 360px; padding: 22px 24px; border: 1px solid #dedbd4; border-radius: 12px; background: rgba(251,250,247,.94); }
+    .loading-card strong { display: block; margin-bottom: 8px; font-size: 14px; }
+    .loading-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .loading.error { background: rgba(233,231,225,.93); }
+    .inspector { display: flex; flex-direction: column; min-height: 680px; padding: 22px 20px; border-left: 1px solid var(--line); background: var(--paper); }
+    .inspector-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 19px; }
+    .inspector-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+    .live-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 20px; background: #edf1ec; color: #536d5b; font-size: 9px; }
+    .live-badge i { width: 5px; height: 5px; border-radius: 50%; background: #69856f; }
+    .section { padding: 17px 0; border-top: 1px solid var(--line); }
+    .section-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .section-title strong { font-size: 11px; font-weight: 600; }
+    .section-title span { color: #96968e; font-size: 10px; }
+    .room-list { display: grid; gap: 3px; }
+    .room-row {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 8px 9px;
+      border: 1px solid transparent; border-radius: 6px; background: transparent; text-align: left; cursor: pointer;
+    }
+    .room-row:hover { background: #f4f1eb; }
+    .room-row.active { border-color: #e2d7cc; background: #f5f0e9; }
+    .room-name { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+    .room-dot { width: 7px; height: 7px; border-radius: 2px; background: #b68b69; }
+    .room-area { color: #85867e; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .range-row { display: flex; align-items: center; gap: 9px; }
+    input[type="range"] { flex: 1; height: 3px; accent-color: var(--green); cursor: pointer; }
+    .range-value { min-width: 43px; color: #676a63; text-align: right; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .range-labels { display: flex; justify-content: space-between; margin-top: 6px; color: #a0a097; font-size: 9px; }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; min-height: 31px; color: #55574f; font-size: 11px; }
+    .switch { appearance: none; width: 31px; height: 18px; position: relative; margin: 0; border-radius: 12px; background: #d7d6d0; cursor: pointer; transition: .18s; }
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: white; transition: .18s; box-shadow: 0 1px 3px #0002; }
+    .switch:checked { background: var(--green); }
+    .switch:checked::after { left: 15px; }
+    .edit-note { margin: 9px 0 0; color: #85867f; font-size: 10px; line-height: 1.6; }
+    .selected-info { margin-top: 9px; padding: 10px; border-radius: 7px; background: #f1efe9; color: #66675f; font-size: 10px; line-height: 1.6; }
+    .selected-info strong { display: block; color: var(--ink); font-size: 11px; }
+    .bottom-panel { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
+    .dimensions { display: flex; justify-content: space-between; margin-bottom: 13px; color: #77786f; font-size: 10px; }
+    .dimensions strong { color: var(--ink); font-weight: 600; }
+    .bottom-actions { display: flex; gap: 8px; }
+    .bottom-actions .button { flex: 1; padding: 0 8px; }
+    .dialog {
+      width: min(940px,calc(100vw - 32px)); max-height: min(90vh,900px); padding: 0; overflow: hidden;
+      border: 1px solid #dcd9d1; border-radius: 12px; background: var(--paper); box-shadow: 0 22px 90px #20231f33;
+    }
+    .dialog::backdrop { background: #20231f80; backdrop-filter: blur(3px); }
+    .dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 15px 19px; border-bottom: 1px solid var(--line); }
+    .dialog-head strong { font-size: 13px; }
+    .plan-content { display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: 18px; padding: 18px; overflow: auto; max-height: calc(90vh - 62px); }
+    .plan-image-wrap { min-height: 380px; display: grid; place-items: center; padding: 12px; background: #f0eee8; }
+    .plan-image-wrap img { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; transform: scaleX(-1); }
+    .plan-aside h3 { margin: 4px 0 8px; font-size: 14px; }
+    .plan-aside p { margin: 0 0 15px; color: #77786f; font-size: 11px; line-height: 1.8; }
+    .plan-aside .button { width: 100%; margin-bottom: 8px; }
+    @media (max-width: 900px) {
+      .topbar { padding: 0 17px; gap: 16px; }
+      .brand { min-width: auto; }
+      .brand-sub,.top-title span { display: none; }
+      .workspace { grid-template-columns: minmax(0,1fr) 285px; }
+      .inspector { padding: 19px 15px; }
+    }
+    @media (max-width: 680px) {
+      .topbar { height: 60px; padding: 0 12px; }
+      .brand-name { font-size: 12px; }
+      .top-title { display: none; }
+      .top-actions { margin-left: auto; }
+      .top-actions .button { min-height: 33px; padding: 0 9px; font-size: 10px; }
+      .workspace { display: flex; flex-direction: column; min-height: calc(100vh - 60px); }
+      .stage { min-height: 58vh; }
+      .inspector { min-height: auto; padding: 17px 16px; border-top: 1px solid var(--line); border-left: 0; }
+      .scene-tools { top: 15px; right: 12px; }
+      .stage-heading { top: 17px; left: 14px; }
+      .stage-heading h1 { font-size: 17px; }
+      .scene-legend { left: 11px; bottom: 12px; gap: 9px; padding: 8px; }
+      .instructions { right: 12px; bottom: 12px; }
+      .plan-content { grid-template-columns: 1fr; }
+      .plan-aside { order: -1; }
+      .plan-image-wrap { min-height: 250px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">H</div>
+        <div><div class="brand-name">HOME ATELIER</div><div class="brand-sub">SPATIAL DESIGN STUDIO</div></div>
+      </div>
+      <div class="top-title"><strong>5 · 1401 全屋空间方案</strong><span>住宅户型交互预览 · 尺寸以原始图纸为准</span></div>
+      <div class="top-actions">
+        <button class="button quiet" id="openPlan">⌕ 户型图</button>
+        <a class="button" href="assets/cabinetry.pdf" target="_blank" rel="noopener">▤ 柜体图纸</a>
+        <button class="button primary" id="editToggle">✦ 编辑布局</button>
+      </div>
+    </header>
+    <main class="workspace">
+      <section class="stage" aria-label="Three.js 互动户型预览">
+        <canvas id="scene" aria-label="可旋转、缩放并编辑的三维户型"></canvas>
+        <div class="scene-grid"></div>
+        <div class="stage-heading">
+          <div class="eyebrow">RESIDENTIAL · 01</div>
+          <h1>家的空间，亲手规划</h1>
+          <p>拖动旋转视角 · 滚轮缩放 · 编辑模式下可移动墙体和家具</p>
+        </div>
+        <div class="scene-tools">
+          <button class="icon-button" id="topView" title="俯视图" aria-label="俯视图">⌑</button>
+          <button class="icon-button" id="resetView" title="重置视角" aria-label="重置视角">↻</button>
+        </div>
+        <div class="scene-legend">
+          <span class="legend-item"><i class="swatch"></i>空间地面</span>
+          <span class="legend-item"><i class="swatch wall"></i>可编辑墙体</span>
+          <span class="legend-item"><i class="swatch cabinet"></i>定制柜体</span>
+        </div>
+        <div class="instructions">左键拖动旋转　滚轮缩放<br>开启编辑后拖动墙体 / 家具</div>
+        <div class="loading" id="loading">
+          <div class="loading-card"><strong>正在搭建 3D 户型…</strong><p>首次打开需要联网加载 Three.js 渲染引擎。</p></div>
+        </div>
+      </section>
+      <aside class="inspector">
+        <div class="inspector-head"><h2>空间控制台</h2><span class="live-badge"><i></i>实时预览</span></div>
+        <section class="section">
+          <div class="section-title"><strong>房间 / 区域</strong><span>选择以定位</span></div>
+          <div class="room-list" id="roomList"></div>
+        </section>
+        <section class="section">
+          <div class="section-title"><strong>墙体编辑</strong><span id="wallCount">—</span></div>
+          <div class="range-row"><input id="wallHeight" type="range" min="2.2" max="3.6" value="2.8" step="0.05" aria-label="墙体高度"><span class="range-value" id="wallHeightValue">2.80 m</span></div>
+          <div class="range-labels"><span>2.20 m</span><span>3.60 m</span></div>
+          <div class="selected-info" id="selectionInfo"><strong>未选择墙体</strong>开启编辑模式后，点击墙体可选中；拖动可调整位置。</div>
+          <div class="bottom-actions" style="margin-top:9px">
+            <button class="button" id="removeWall">移除选中墙</button>
+            <button class="button" id="restoreWalls">恢复全部</button>
+          </div>
+        </section>
+        <section class="section">
+          <div class="section-title"><strong>场景显示</strong><span>即时切换</span></div>
+          <label class="toggle-row" for="showWalls">墙体 <input class="switch" id="showWalls" type="checkbox" checked></label>
+          <label class="toggle-row" for="showFurniture">家具布局 <input class="switch" id="showFurniture" type="checkbox" checked></label>
+          <label class="toggle-row" for="showCabinets">定制柜体 <input class="switch" id="showCabinets" type="checkbox" checked></label>
+          <label class="toggle-row" for="showLabels">空间标签 <input class="switch" id="showLabels" type="checkbox" checked></label>
+        </section>
+        <section class="section">
+          <div class="section-title"><strong>布局说明</strong></div>
+          <p class="edit-note">户型按所附平面图比例搭建，房间分区、家具与柜体为交互示意模型。可拖动对象探索布局，移除墙体查看内部空间；施工尺寸请以原始 PDF 图纸为准。</p>
+        </section>
+        <div class="bottom-panel">
+          <div class="dimensions"><span>建筑轮廓参考</span><strong>约 9.50 × 14.45 m</strong></div>
+          <div class="bottom-actions">
+            <button class="button" id="planButton">查看户型原图</button>
+            <a class="button" href="assets/cabinetry.pdf" target="_blank" rel="noopener">打开柜体 PDF</a>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+  <dialog class="dialog" id="planDialog">
+    <div class="dialog-head"><strong>原始户型图 · 5-1401</strong><button class="icon-button" id="closePlan" aria-label="关闭">×</button></div>
+    <div class="plan-content">
+      <div class="plan-image-wrap"><img src="assets/floor-plan.jpg" alt="用户提供的 5-1401 户型平面图"></div>
+      <div class="plan-aside">
+        <h3>方案参考资料</h3>
+        <p>原始平面图用于空间关系参考。图纸标注与 3D 示意模型可能存在差异，实际施工请核对 PDF 施工图及现场尺寸。</p>
+        <a class="button primary" href="assets/cabinetry.pdf" target="_blank" rel="noopener">打开全屋定制柜 PDF ↗</a>
+        <p>共 14 页 · 定制柜、顶面、灯位及相关施工图纸。</p>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module">
+    const loading = document.querySelector("#loading");
+    const loadingTitle = loading.querySelector("strong");
+    const loadingText = loading.querySelector("p");
+    const dialog = document.querySelector("#planDialog");
+    document.querySelector("#openPlan").addEventListener("click", () => dialog.showModal());
+    document.querySelector("#planButton").addEventListener("click", () => dialog.showModal());
+    document.querySelector("#closePlan").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+
+    try {
+      const [THREE, { OrbitControls }] = await Promise.all([
+        import("https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"),
+        import("https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js")
+      ]);
+      startScene(THREE, OrbitControls);
+    } catch (error) {
+      console.error("Three.js could not be loaded.", error);
+      loading.classList.add("error");
+      loadingTitle.textContent = "无法加载 3D 渲染引擎";
+      loadingText.textContent = "请确认网络可访问 jsDelivr CDN 后刷新页面。户型原图和柜体 PDF 仍可通过页面按钮查看。";
+    }
+
+    function startScene(THREE, OrbitControls) {
+      const canvas = document.querySelector("#scene");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color("#e9e7e1");
+      scene.fog = new THREE.Fog("#e9e7e1", 23, 45);
+      const camera = new THREE.PerspectiveCamera(36, canvas.clientWidth / canvas.clientHeight, 0.1, 100);
+      const homePosition = new THREE.Vector3(14, 14, 17);
+      camera.position.copy(homePosition);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0.7, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = .075;
+      controls.minDistance = 9;
+      controls.maxDistance = 31;
+      controls.maxPolarAngle = Math.PI * .48;
+      controls.update();
+
+      scene.add(new THREE.HemisphereLight("#fffdf6", "#a9a69b", 2.0));
+      const keyLight = new THREE.DirectionalLight("#fff4e3", 3.1);
+      keyLight.position.set(-5, 13, 8);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.left = -13;
+      keyLight.shadow.camera.right = 13;
+      keyLight.shadow.camera.top = 15;
+      keyLight.shadow.camera.bottom = -15;
+      scene.add(keyLight);
+      const fillLight = new THREE.DirectionalLight("#edf3ff", 1.15);
+      fillLight.position.set(8, 8, -8);
+      scene.add(fillLight);
+
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: "#e9e7e1", roughness: 1 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -.12;
+      ground.receiveShadow = true;
+      scene.add(ground);
+      const grid = new THREE.GridHelper(40, 40, "#d4d1c9", "#dddad3");
+      grid.position.y = -.105;
+      grid.material.transparent = true;
+      grid.material.opacity = .35;
+      scene.add(grid);
+
+      const model = new THREE.Group();
+      scene.add(model);
+      const floors = new THREE.Group();
+      const walls = [];
+      const furnitures = [];
+      const cabinets = [];
+      const labels = [];
+      const roomMeshes = new Map();
+      model.add(floors);
+      const wallMaterial = new THREE.MeshStandardMaterial({ color: "#f6f3eb", roughness: .8 });
+      const wallSelectedMaterial = new THREE.MeshStandardMaterial({ color: "#d9a276", roughness: .75 });
+      const floorColors = ["#d9d2c4","#d4d7cf","#d9d3c8","#ded7c9","#d0d5d2","#d8d2c8","#d2d6d0","#ddd6c9","#d9d1c5","#d5d4cb"];
+      const roomData = [
+        { id:"主卧", name:"主卧", area:"18.2㎡", x:2.95,z:5.15,w:3.45,d:4.1,color:0 },
+        { id:"次卧1", name:"次卧 1", area:"11.9㎡", x:-.2,z:5.2,w:2.9,d:3.9,color:1 },
+        { id:"次卧2", name:"次卧 2", area:"11.7㎡", x:-3.2,z:4.8,w:2.9,d:2.2,color:2 },
+        { id:"客餐厅", name:"客餐厅", area:"28.7㎡", x:0,z:-.25,w:6.15,d:5.6,color:3 },
+        { id:"厨房", name:"厨房", area:"7.7㎡", x:-1.85,z:-5.8,w:2.7,d:2.8,color:4 },
+        { id:"书房", name:"书房", area:"7.7㎡", x:1.05,z:-5.8,w:3.0,d:2.8,color:5 },
+        { id:"次卫", name:"次卫", area:"5.2㎡", x:3.9,z:-.9,w:1.55,d:2.8,color:6 },
+        { id:"主卫", name:"主卫", area:"6.4㎡", x:3.95,z:2.1,w:1.5,d:2.0,color:7 },
+        { id:"玄关", name:"玄关", area:"3.2㎡", x:2.65,z:-3.35,w:1.35,d:1.0,color:8 },
+        { id:"走道", name:"走道", area:"3.2㎡", x:-.2,z:2.9,w:3.0,d:.7,color:8 },
+        { id:"阳台1", name:"阳台 1", area:"9.1㎡", x:-4.0,z:0,w:1.4,d:6.1,color:9 },
+        { id:"阳台2", name:"阳台 2", area:"4.5㎡", x:-3.2,z:6.55,w:2.9,d:1.2,color:2 }
+      ];
+
+      function floorRect(room, index) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(room.w, .12, room.d), new THREE.MeshStandardMaterial({ color: floorColors[room.color], roughness: .92, transparent:true, opacity:.93 }));
+        mesh.position.set(room.x, 0, room.z);
+        mesh.receiveShadow = true;
+        mesh.userData.roomId = room.id;
+        floors.add(mesh);
+        roomMeshes.set(room.id, mesh);
+        return mesh;
+      }
+      roomData.forEach(floorRect);
+
+      const planDepth = 14.45;
+      const wallHeight = 2.8;
+      function addWall(id, ax, az, bx, bz, outer = false) {
+        const length = Math.hypot(bx - ax, bz - az);
+        const geometry = new THREE.BoxGeometry(length, wallHeight, outer ? .18 : .12);
+        const mesh = new THREE.Mesh(geometry, wallMaterial);
+        mesh.position.set((ax + bx) / 2, wallHeight / 2, (az + bz) / 2);
+        mesh.rotation.y = -Math.atan2(bz - az, bx - ax);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { type:"wall", id, originalHeight:wallHeight, originalPosition:mesh.position.clone() };
+        walls.push(mesh);
+        model.add(mesh);
+        return mesh;
+      }
+      // The stepped perimeter follows the balconies and bathroom projections in the supplied plan.
+      [
+        ["外墙 · 北",-3.2,-planDepth/2,3.2,-planDepth/2],
+        ["外墙 · 东北",3.2,-planDepth/2,3.2,-4.1],
+        ["外墙 · 东侧凸出",3.2,-4.1,4.75,-4.1],
+        ["外墙 · 次卫",4.75,-4.1,4.75,-2.25],
+        ["外墙 · 次卫",4.75,-2.25,3.2,-2.25],
+        ["外墙 · 东侧",3.2,-2.25,3.2,1.0],
+        ["外墙 · 主卫",3.2,1.0,4.75,1.0],
+        ["外墙 · 主卫",4.75,1.0,4.75,3.05],
+        ["外墙 · 东南",4.75,3.05,4.75,planDepth/2],
+        ["外墙 · 南",4.75,planDepth/2,-4.75,planDepth/2],
+        ["外墙 · 阳台2",-4.75,planDepth/2,-4.75,5.85],
+        ["外墙 · 阳台2",-4.75,5.85,-3.2,5.85],
+        ["外墙 · 西南",-3.2,5.85,-3.2,3.05],
+        ["外墙 · 阳台1",-3.2,3.05,-4.75,3.05],
+        ["外墙 · 阳台1",-4.75,3.05,-4.75,-3.05],
+        ["外墙 · 西北",-4.75,-3.05,-3.2,-3.05],
+        ["外墙 · 西",-3.2,-3.05,-3.2,-planDepth/2]
+      ].forEach(([id,ax,az,bx,bz])=>addWall(id,ax,az,bx,bz,true));
+      [
+        ["厨房 / 书房隔墙",-.45,-7.15,-.45,-4.3],
+        ["北侧房间隔墙",-3.2,-4.3,3.2,-4.3],
+        ["客餐厅 / 阳台", -3.2,-3.05,-3.2,3.05],
+        ["玄关隔墙",1.95,-4.1,1.95,-2.2],
+        ["次卫隔墙",3.15,-2.25,4.72,-2.25],
+        ["次卫 / 主卫",3.12,.55,4.73,.55],
+        ["主卫隔墙",2.55,1.0,4.73,1.0],
+        ["卧室 / 客餐厅隔墙",-1.72,3.3,1.25,3.3],
+        ["次卧分隔",-1.72,3.3,-1.72,7.15],
+        ["主卧分隔",1.25,3.0,1.25,7.15],
+        ["阳台2隔断",-4.72,5.85,-1.72,5.85],
+        ["阳台1隔断",-3.2,-3.05,-4.72,-3.05]
+      ].forEach(([id,ax,az,bx,bz]) => addWall(id,ax,az,bx,bz));
+      document.querySelector("#wallCount").textContent = `${walls.length} 段`;
+
+      function makeLabel(text, x, z) {
+        const c = document.createElement("canvas");
+        c.width = 512; c.height = 128;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "rgba(251,250,247,.78)";
+        ctx.beginPath(); ctx.roundRect(16, 16, 480, 96, 22); ctx.fill();
+        ctx.fillStyle = "#55564f";
+        ctx.font = "600 34px 'PingFang SC','Microsoft YaHei',sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(text, 256, 64);
+        const texture = new THREE.CanvasTexture(c);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const sprite = new THREE.Mesh(new THREE.PlaneGeometry(1.7,.43), new THREE.MeshBasicMaterial({ map:texture, transparent:true, depthWrite:false, side:THREE.DoubleSide }));
+        sprite.rotation.x = -Math.PI / 2;
+        sprite.position.set(x,.09,z);
+        labels.push(sprite); model.add(sprite);
+      }
+      roomData.forEach(room => makeLabel(room.name, room.x, room.z));
+
+      const wood = new THREE.MeshStandardMaterial({ color:"#bb8b66", roughness:.74 });
+      const paleWood = new THREE.MeshStandardMaterial({ color:"#d0b596", roughness:.8 });
+      const linen = new THREE.MeshStandardMaterial({ color:"#eee8dc", roughness:.94 });
+      const darkWood = new THREE.MeshStandardMaterial({ color:"#8d6c53", roughness:.8 });
+      function box(group, material, x,y,z,w,h,d, cast=true) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+        mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; group.add(mesh);
+        return mesh;
+      }
+      function registerFurniture(group,name) {
+        group.userData = { type:"furniture",name,originalPosition:group.position.clone() };
+        group.traverse(child => { if(child.isMesh) child.userData.owner=group; });
+        furnitures.push(group); model.add(group); return group;
+      }
+      function addBed(name,x,z,w,d) {
+        const g=new THREE.Group(); g.position.set(x,0,z);
+        box(g,wood,0,.24,0,w,.4,d);
+        box(g,linen,0,.49,.08,w-.12,.2,d-.18);
+        box(g,darkWood,0,.58,-d/2+.12,w,.95,.15);
+        box(g,new THREE.MeshStandardMaterial({color:"#faf7ef",roughness:1}),-w*.22,.64,-d*.25,w*.32,.12,.34);
+        box(g,new THREE.MeshStandardMaterial({color:"#faf7ef",roughness:1}),w*.22,.64,-d*.25,w*.32,.12,.34);
+        registerFurniture(g,name);
+      }
+      function addWardrobe(name,x,z,w,d) {
+        const g=new THREE.Group(); g.position.set(x,0,z);
+        box(g,paleWood,0,1.05,0,w,2.1,d);
+        for(let i=1;i<4;i++) box(g,linen,-w/2+w*i/4,1.05,d/2+.008,.012,1.96,.018,false);
+        const handleMat=new THREE.MeshStandardMaterial({color:"#88745f",metalness:.4,roughness:.35});
+        for(let i=0;i<4;i++) box(g,handleMat,-w/2+w*(i+.64)/4,1.05,d/2+.035,.018,.12,.03,false);
+        g.userData={type:"cabinet",name,originalPosition:g.position.clone()};
+        g.traverse(child=>{if(child.isMesh) child.userData.owner=g;});
+        cabinets.push(g); model.add(g);
+      }
+      addBed("主卧床", 3.05,5.2,2.1,2.2);
+      addBed("次卧床 1", -.2,5.3,1.85,2.0);
+      addBed("次卧床 2", -3.2,4.8,1.85,1.8);
+      addWardrobe("主卧衣柜",4.25,4.7,.38,2.35);
+      addWardrobe("次卧衣柜 1",.9,5.45,.38,1.8);
+      addWardrobe("次卧衣柜 2",-4.15,4.6,.38,1.65);
+      addWardrobe("玄关定制柜",4.12,-3.3,.38,1.5);
+      addWardrobe("书房书柜",2.7,-5.45,.38,1.85);
+      addWardrobe("厨房高柜",-2.85,-5.5,.38,1.75);
+
+      const sofa = new THREE.Group(); sofa.position.set(1.15,-.02,-.1);
+      box(sofa,linen,0,.38,.35,2.55,.55,.95);
+      box(sofa,linen,0,.78,-.02,2.55,.42,.23);
+      box(sofa,linen,-1.16,.65,.38,.22,.52,.9);
+      box(sofa,linen,1.16,.65,.38,.22,.52,.9);
+      registerFurniture(sofa,"客厅沙发");
+      const table = new THREE.Group(); table.position.set(.9,0,-2.25);
+      box(table,paleWood,0,.72,0,2.3,.12,.95);
+      for(const x of [-.9,.9]) for(const z of [-.32,.32]) box(table,darkWood,x,.35,z,.09,.7,.09);
+      registerFurniture(table,"餐桌");
+      for(const x of [-.92,0,.92]) for(const z of [-2.95,-1.55]) {
+        const chair=new THREE.Group(); chair.position.set(x,0,z);
+        box(chair,wood,0,.45,0,.48,.12,.48);
+        box(chair,wood,0,.82,-.19,.48,.65,.1);
+        for(const a of [-.18,.18]) for(const b of [-.17,.17]) box(chair,darkWood,a,.21,b,.045,.42,.045);
+        registerFurniture(chair,"餐椅");
+      }
+
+      let activeRoom = null;
+      let selectedWall = null;
+      let selectedObject = null;
+      let editing = false;
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const dragPlane = new THREE.Plane(new THREE.Vector3(0,1,0),0);
+      const dragOffset = new THREE.Vector3();
+      let dragging = false;
+
+      function makeRoomList() {
+        const list = document.querySelector("#roomList");
+        roomData.forEach(room => {
+          const button=document.createElement("button");
+          button.className="room-row";
+          button.innerHTML=`<span class="room-name"><i class="room-dot" style="background:${floorColors[room.color]}"></i>${room.name}</span><span class="room-area">${room.area}</span>`;
+          button.addEventListener("click",()=>{
+            activeRoom=room.id;
+            list.querySelectorAll(".room-row").forEach(row=>row.classList.remove("active"));
+            button.classList.add("active");
+            controls.target.set(room.x,.4,room.z);
+            camera.position.set(room.x+9,10,room.z+10);
+            roomMeshes.forEach((mesh,id)=>{mesh.material.emissive.set(id===activeRoom?"#403425":"#000000");mesh.material.emissiveIntensity=id===activeRoom?0.35:0;});
+          });
+          list.append(button);
+        });
+      }
+      makeRoomList();
+
+      function updatePointer(event) {
+        const rect=canvas.getBoundingClientRect();
+        pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+        pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+        raycaster.setFromCamera(pointer,camera);
+      }
+      function resolveObject(hit) {
+        let item=hit.object;
+        while(item && !item.userData.type) item=item.parent;
+        if(item?.userData.owner) item=item.userData.owner;
+        return item;
+      }
+      function selectWall(wall) {
+        if(selectedWall) selectedWall.material=wallMaterial;
+        selectedWall=wall;
+        if(wall) {
+          wall.material=wallSelectedMaterial;
+          const height=wall.scale.y*wall.userData.originalHeight;
+          document.querySelector("#wallHeight").value=height.toFixed(2);
+          document.querySelector("#wallHeightValue").textContent=`${height.toFixed(2)} m`;
+          document.querySelector("#selectionInfo").innerHTML=`<strong>${wall.userData.id}</strong>拖动墙体即可改变位置；也可调整高度或移除。`;
+        } else {
+          document.querySelector("#selectionInfo").innerHTML="<strong>未选择墙体</strong>开启编辑模式后，点击墙体可选中；拖动可调整位置。";
+        }
+      }
+      canvas.addEventListener("pointerdown",event=>{
+        updatePointer(event);
+        const hits=raycaster.intersectObjects([...walls,...furnitures,...cabinets],true);
+        if(!hits.length) return;
+        const item=resolveObject(hits[0]);
+        if(item?.userData.type==="wall") {
+          selectWall(item); selectedObject=item;
+        } else if(item?.userData.type==="furniture" || item?.userData.type==="cabinet") {
+          selectedObject=item; selectWall(null);
+          document.querySelector("#selectionInfo").innerHTML=`<strong>${item.userData.name}</strong>${editing?"拖动即可调整摆放位置。":"开启编辑布局后拖动此对象。"}`;
+        } else return;
+        if(editing) {
+          const point=new THREE.Vector3();
+          if(raycaster.ray.intersectPlane(dragPlane,point)) {
+            dragOffset.copy(point).sub(item.position);
+            dragging=true; controls.enabled=false;
+          }
+        }
+      });
+      canvas.addEventListener("pointermove",event=>{
+        if(!dragging||!selectedObject) return;
+        updatePointer(event);
+        const point=new THREE.Vector3();
+        if(raycaster.ray.intersectPlane(dragPlane,point)) {
+          selectedObject.position.x=point.x-dragOffset.x;
+          selectedObject.position.z=point.z-dragOffset.z;
+        }
+      });
+      function stopDrag() { dragging=false; controls.enabled=true; }
+      window.addEventListener("pointerup",stopDrag);
+      canvas.addEventListener("pointerleave",stopDrag);
+
+      document.querySelector("#wallHeight").addEventListener("input",event=>{
+        const height=Number(event.target.value);
+        document.querySelector("#wallHeightValue").textContent=`${height.toFixed(2)} m`;
+        const target=selectedWall?[selectedWall]:walls;
+        target.forEach(wall=>{wall.scale.y=height/wall.userData.originalHeight;wall.position.y=height/2;});
+      });
+      document.querySelector("#removeWall").addEventListener("click",()=>{
+        if(!selectedWall) return;
+        selectedWall.visible=false;
+        selectWall(null);
+      });
+      document.querySelector("#restoreWalls").addEventListener("click",()=>{
+        walls.forEach(wall=>{wall.visible=true;wall.scale.y=1;wall.position.copy(wall.userData.originalPosition);});
+        selectWall(null);
+        document.querySelector("#showWalls").checked=true;
+      });
+      document.querySelector("#showWalls").addEventListener("change",event=>walls.forEach(wall=>wall.visible=event.target.checked));
+      document.querySelector("#showFurniture").addEventListener("change",event=>furnitures.forEach(item=>item.visible=event.target.checked));
+      document.querySelector("#showCabinets").addEventListener("change",event=>cabinets.forEach(item=>item.visible=event.target.checked));
+      document.querySelector("#showLabels").addEventListener("change",event=>labels.forEach(item=>item.visible=event.target.checked));
+      document.querySelector("#editToggle").addEventListener("click",event=>{
+        editing=!editing;
+        event.currentTarget.classList.toggle("primary",editing);
+        event.currentTarget.textContent=editing?"✓ 完成编辑":"✦ 编辑布局";
+        canvas.style.cursor=editing?"grab":"";
+      });
+      document.querySelector("#topView").addEventListener("click",event=>{
+        const top=event.currentTarget.getAttribute("aria-pressed")!=="true";
+        event.currentTarget.setAttribute("aria-pressed",String(top));
+        camera.position.set(0,top?21:14,top?.02:17);
+        controls.target.set(0,0,0);
+        controls.maxPolarAngle=top?Math.PI*.495:Math.PI*.48;
+      });
+      document.querySelector("#resetView").addEventListener("click",()=>{
+        camera.position.copy(homePosition); controls.target.set(0,.7,0); controls.update();
+        document.querySelector("#topView").setAttribute("aria-pressed","false");
+      });
+
+      function resize() {
+        const width=canvas.clientWidth; const height=canvas.clientHeight;
+        if(!width||!height) return;
+        renderer.setSize(width,height,false);
+        camera.aspect=width/height; camera.updateProjectionMatrix();
+      }
+      const observer=new ResizeObserver(resize);
+      observer.observe(canvas.parentElement);
+      resize();
+      loading.hidden=true;
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene,camera);
+      }
+      animate();
+    }
+  </script>
+</body>
+</html>

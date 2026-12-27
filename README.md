@@ -1,2 +1,11 @@
-# interactive-home-3d
-5-1401 interactive Three.js floor plan webpage
+# 5 · 1401 互动户型
+
+这是一个无需构建步骤的静态网页，包含原始户型图和全屋定制 PDF。Three.js 从 jsDelivr CDN 加载，因此预览 3D 场景时需要联网。
+
+在此目录启动本地静态服务器：
+
+```sh
+python3 -m http.server 8000
+```
+
+然后用浏览器打开 `http://localhost:8000`。墙体和家具可在“编辑布局”模式下拖动；房间划分及家具为示意模型，施工尺寸以原始 PDF 为准。
